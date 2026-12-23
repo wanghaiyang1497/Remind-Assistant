@@ -74,6 +74,8 @@ namespace RemindAssistant
 
         public List<ReminderItem> Reminders { get; set; }
         public bool SoundEnabled { get; set; }
+        public string SoundPreset { get; set; }   // soft | marimba | ding | system | custom
+        public string SoundFile { get; set; }     // 自定义提示音文件路径（仅 SoundPreset=custom 时使用）
         public bool DoNotDisturbEnabled { get; set; }
         public string DndStart { get; set; }      // "HH:mm"
         public string DndEnd { get; set; }        // "HH:mm"
@@ -88,6 +90,8 @@ namespace RemindAssistant
         {
             Reminders = new List<ReminderItem>();
             SoundEnabled = true;
+            SoundPreset = SoundService.PresetSoft;
+            SoundFile = "";
             DoNotDisturbEnabled = false;
             DndStart = "23:00";
             DndEnd = "08:00";
@@ -182,6 +186,8 @@ namespace RemindAssistant
         public void EnsureDefaults()
         {
             if (Reminders == null) Reminders = new List<ReminderItem>();
+            if (string.IsNullOrEmpty(SoundPreset)) SoundPreset = SoundService.PresetSoft;
+            if (SoundFile == null) SoundFile = "";
             TimeSpan tsTmp;
             if (string.IsNullOrEmpty(DndStart) || !ReminderScheduler.TryParseTime(DndStart, out tsTmp)) DndStart = "23:00";
             if (string.IsNullOrEmpty(DndEnd) || !ReminderScheduler.TryParseTime(DndEnd, out tsTmp)) DndEnd = "08:00";
@@ -226,6 +232,8 @@ namespace RemindAssistant
             c.Reminders = new List<ReminderItem>();
             foreach (ReminderItem r in Reminders) c.Reminders.Add(r.Clone());
             c.SoundEnabled = SoundEnabled;
+            c.SoundPreset = SoundPreset;
+            c.SoundFile = SoundFile;
             c.DoNotDisturbEnabled = DoNotDisturbEnabled;
             c.DndStart = DndStart;
             c.DndEnd = DndEnd;

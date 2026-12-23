@@ -1,6 +1,5 @@
 using System;
 using System.Drawing;
-using System.Media;
 using System.Threading;
 using System.Windows.Forms;
 
@@ -109,7 +108,7 @@ namespace RemindAssistant
             ReminderItem due = _scheduler.Tick(DateTime.Now, _pet.IsBusy);
             if (due == null) return;
             _current = due;
-            if (_config.SoundEnabled) SystemSounds.Asterisk.Play();
+            if (_config.SoundEnabled) SoundService.Play(_config.SoundPreset, _config.SoundFile);
             _pet.SnoozeMinutes = _config.SnoozeMinutes;
             _pet.ShowAlert(due);
         }
@@ -220,7 +219,7 @@ namespace RemindAssistant
             if (target == null && _config.Reminders.Count > 0) target = _config.Reminders[0];
             if (target == null) { OpenSettings(); return; }
             _current = null;
-            if (_config.SoundEnabled) SystemSounds.Asterisk.Play();
+            if (_config.SoundEnabled) SoundService.Play(_config.SoundPreset, _config.SoundFile);
             _pet.SnoozeMinutes = _config.SnoozeMinutes;
             _pet.ShowAlert(target);
         }

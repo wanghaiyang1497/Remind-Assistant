@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Drawing;
+using System.IO;
 using System.Windows.Forms;
 
 namespace RemindAssistant
@@ -17,6 +18,11 @@ namespace RemindAssistant
         private ComboBox _kindBox;
         private NumericUpDown _intervalNum, _contractNum, _relaxNum, _setsNum, _snoozeNum;
         private CheckBox _enabledChk, _soundChk, _dndChk, _autoStartChk;
+        private ComboBox _soundPresetBox;
+        private Button _trySoundBtn, _pickSoundBtn;
+        private Label _soundFileLbl;
+        private ToolTip _tip;
+        private string _pendingSoundFile = "";
         private DateTimePicker _dndStartPicker, _dndEndPicker;
         private GroupBox _kegelGroup;
         private Button _addBtn, _delBtn, _tryBtn, _okBtn, _cancelBtn;
@@ -157,9 +163,31 @@ namespace RemindAssistant
 
             _soundChk = new CheckBox();
             _soundChk.Text = "提示音";
-            _soundChk.Location = new Point(16, 28);
-            _soundChk.Size = new Size(120, 24);
+            _soundChk.Location = new Point(16, 26);
+            _soundChk.Size = new Size(70, 24);
             gGlobal.Controls.Add(_soundChk);
+
+            _soundPresetBox = new ComboBox();
+            _soundPresetBox.Location = new Point(92, 23);
+            _soundPresetBox.Size = new Size(160, 26);
+            _soundPresetBox.DropDownStyle = ComboBoxStyle.DropDownList;
+            _soundPresetBox.Items.AddRange(SoundService.PresetNames);
+            gGlobal.Controls.Add(_soundPresetBox);
+
+            _trySoundBtn = MakeButton(gGlobal, "试听", new Point(260, 22), new Size(54, 28));
+            _trySoundBtn.Click += OnPreviewSound;
+            _pickSoundBtn = MakeButton(gGlobal, "选择文件…", new Point(320, 22), new Size(88, 28));
+            _pickSoundBtn.Click += OnPickSound;
+
+            _soundFileLbl = new Label();
+            _soundFileLbl.Location = new Point(414, 27);
+            _soundFileLbl.Size = new Size(202, 22);
+            _soundFileLbl.AutoEllipsis = true;
+            _soundFileLbl.TextAlign = ContentAlignment.MiddleLeft;
+            _soundFileLbl.ForeColor = Color.FromArgb(110, 120, 125);
+            gGlobal.Controls.Add(_soundFileLbl);
+
+            _tip = new ToolTip();
 
             _dndChk = new CheckBox();
             _dndChk.Text = "免打扰";
@@ -177,7 +205,7 @@ namespace RemindAssistant
 
             _autoStartChk = new CheckBox();
             _autoStartChk.Text = "开机自动启动";
-            _autoStartChk.Location = new Point(620, 28);
+            _autoStartChk.Location = new Point(628, 26);
             _autoStartChk.Size = new Size(160, 24);
             gGlobal.Controls.Add(_autoStartChk);
 
@@ -301,12 +329,30 @@ namespace RemindAssistant
         {
             _loading = true;
             _soundChk.Checked = _work.SoundEnabled;
+            int presetIdx = Array.IndexOf(SoundService.PresetKeys, _work.SoundPreset);
+            _soundPresetBox.SelectedIndex = presetIdx >= 0 ? presetIdx : 0;
+            _pendingSoundFile = _work.SoundFile ?? "";
+            UpdateSoundFileLabel();
             _dndChk.Checked = _work.DoNotDisturbEnabled;
             _dndStartPicker.Value = ParseTimeToDate(_work.DndStart);
             _dndEndPicker.Value = ParseTimeToDate(_work.DndEnd);
             _snoozeNum.Value = ClampDecimal(_work.SnoozeMinutes, 1, 60);
             _autoStartChk.Checked = _work.AutoStart;
             _loading = false;
+        }
+
+        private void UpdateSoundFileLabel()
+        {
+            if (string.IsNullOrEmpty(_pendingSoundFile)) _soundFileLbl.Text = "未选择自定义文件";
+            else _soundFileLbl.Text = Path.GetFileName(_pendingSoundFile);
+            _tip.SetToolTip(_soundFileLbl, _pendingSoundFile ?? "");
+        }
+
+        private string SelectedSoundPreset()
+        {
+            int idx = _soundPresetBox.SelectedIndex;
+            if (idx < 0 || idx >= SoundService.PresetKeys.Length) return SoundService.PresetSoft;
+            return SoundService.PresetKeys[idx];
         }
 
         private static DateTime ParseTimeToDate(string text)
@@ -417,10 +463,49 @@ namespace RemindAssistant
             if (h != null) h(preview);
         }
 
+        private void OnPickSound(object sender, EventArgs e)
+        {
+            using (OpenFileDialog dlg = new OpenFileDialog())
+            {
+                dlg.Title = "选择提示音文件";
+                dlg.Filter = "音频文件 (*.wav;*.mp3;*.wma)|*.wav;*.mp3;*.wma|WAV 文件 (*.wav)|*.wav|所有文件 (*.*)|*.*";
+                dlg.CheckFileExists = true;
+                if (!string.IsNullOrEmpty(_pendingSoundFile) && File.Exists(_pendingSoundFile))
+                    dlg.InitialDirectory = Path.GetDirectoryName(_pendingSoundFile);
+                if (dlg.ShowDialog(this) != DialogResult.OK) return;
+                _pendingSoundFile = dlg.FileName;
+                _soundPresetBox.SelectedIndex = Array.IndexOf(SoundService.PresetKeys, SoundService.PresetCustom);
+                UpdateSoundFileLabel();
+            }
+        }
+
+        private void OnPreviewSound(object sender, EventArgs e)
+        {
+            string preset = SelectedSoundPreset();
+            if (preset == SoundService.PresetCustom && (string.IsNullOrEmpty(_pendingSoundFile) || !File.Exists(_pendingSoundFile)))
+            {
+                MessageBox.Show(this, "请先选择一个存在的提示音文件。", "提示音", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                return;
+            }
+            bool ok = SoundService.Play(preset, _pendingSoundFile);
+            if (!ok)
+            {
+                MessageBox.Show(this, "无法播放该音频文件，已改为播放默认柔和铃声。", "提示音", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            }
+        }
+
         private void OnSave(object sender, EventArgs e)
         {
             if (_sel >= 0 && _sel < _work.Reminders.Count) ApplyFields();
+            string preset = SelectedSoundPreset();
+            if (preset == SoundService.PresetCustom && (string.IsNullOrEmpty(_pendingSoundFile) || !File.Exists(_pendingSoundFile)))
+            {
+                MessageBox.Show(this, "自定义提示音文件不存在，请重新选择，或改用其它提示音。", "提示音", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                return;
+            }
             _work.SoundEnabled = _soundChk.Checked;
+            _work.SoundPreset = preset;
+            _work.SoundFile = _pendingSoundFile;
             _work.DoNotDisturbEnabled = _dndChk.Checked;
             _work.DndStart = _dndStartPicker.Value.ToString("HH:mm");
             _work.DndEnd = _dndEndPicker.Value.ToString("HH:mm");

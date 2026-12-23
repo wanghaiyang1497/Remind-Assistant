@@ -16,7 +16,7 @@
 - **动作化展示**：不同提醒对应不同桌宠动作（喝水、站立伸懒腰、揉眼/远眺、提肛训练节奏动画等），切换动作使用交叉溶解过渡。
 - **提肛训练计时**：按「准备 3 秒 → 每组收缩 N 秒 → 放松 M 秒 → 循环完成设定组数 → 完成停留」的节奏展示进度与引导。
 - **免打扰时段**：支持跨午夜时段（如 23:00～08:00），期间到期的提醒自动顺延到免打扰结束后触发。
-- **提示音与稍后提醒**：可选系统提示音；普通提醒气泡提供「已完成 / N 分钟后再提醒 / 跳过」，稍后提醒时长 1～60 分钟可调。
+- **提示音与稍后提醒**：可选系统/内置柔和音色或自定义音频文件（wav/mp3/wma 等），设置中支持试听；普通提醒气泡提供「已完成 / N 分钟后再提醒 / 跳过」，稍后提醒时长 1～60 分钟可调。
 - **设置界面**：独立设置窗口，支持修改未保存直接「立即试一下」预览；保存后按新间隔重新排期。
 - **开机自启**：通过当前用户注册表 `HKCU\Software\Microsoft\Windows\CurrentVersion\Run` 实现，无需管理员权限。
 - **角色头像图标**：托盘图标、设置窗口标题栏图标、exe 文件图标均使用角色头像（由 `pet_idle.png` 头部裁剪生成多尺寸 ICO）。
@@ -57,7 +57,7 @@
 
 **全局设置**
 
-- 提示音：触发提醒时播放系统提示音；
+- 提示音：开关 + 提示音音色下拉（柔和铃声默认 / 清脆木琴 / 清亮叮咚 / 系统提示音 / 自定义文件…）+ 「试听」+ 「选择文件…」，自定义支持 wav（原生播放）与 mp3/wma 等（系统 MCI 解码）；
 - 免打扰：开关 + 起止时间（支持跨午夜）；
 - 稍后提醒：分钟数（1～60）；
 - 开机自动启动：写入/移除当前用户 Run 注册表项。
@@ -110,6 +110,7 @@ Remind Assistant/
 │  ├─ Config.cs               配置模型、默认值、加载/保存/校验、动作推断
 │  ├─ ReminderScheduler.cs    每秒调度：到期判定、免打扰顺延、忙碌排队
 │  ├─ AutoStart.cs            HKCU Run 注册表开机自启
+│  ├─ SoundService.cs         提示音播放：内置合成音色 + 自定义音频文件
 │  ├─ Assets.cs               内嵌资源加载、角色头像多尺寸 ICO 生成、托盘图标
 │  └─ NativeMethods.cs        分层窗口、GDI、DPI 相关 P/Invoke
 ├─ assets/                    运行时素材（会被编进 exe）
@@ -169,6 +170,8 @@ Remind Assistant/
     }
   ],
   "SoundEnabled": true,
+  "SoundPreset": "soft",
+  "SoundFile": "",
   "DoNotDisturbEnabled": false,
   "DndStart": "23:00",
   "DndEnd": "08:00",
@@ -192,6 +195,8 @@ Remind Assistant/
 | `KegelContractSec` / `KegelRelaxSec` / `KegelSets` | 提肛收缩秒数、放松秒数、组数（小于 1 时分别回退 5、5、10） |
 | `NextDueTicks` | 下次到期时间的本地 `DateTime.Ticks`；`0` 表示未初始化，调度器会从当前时间起算一个完整间隔 |
 | `SoundEnabled` | 是否播放提示音 |
+| `SoundPreset` | 提示音音色：`soft`（柔和铃声，默认）/ `marimba`（清脆木琴）/ `ding`（清亮叮咚）/ `system`（系统提示音）/ `custom`（自定义文件）；缺失或为空时默认 `soft` |
+| `SoundFile` | 自定义提示音文件路径（`SoundPreset=custom` 时生效，支持 wav / mp3 / wma 等；文件缺失时播放默认柔和铃声） |
 | `DoNotDisturbEnabled` / `DndStart` / `DndEnd` | 免打扰开关与起止时间（`HH:mm`，起止相同表示不生效） |
 | `AutoStart` | 是否开机自启 |
 | `SnoozeMinutes` | 「稍后提醒」分钟数（1～60） |
